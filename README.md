@@ -47,6 +47,7 @@ Frontmatter (always present keys):
 ```
 ---
 email: someone@example.com
+phone: 555-1234
 last contact: 2025-09-30
 location: City/Region
 ---
@@ -54,8 +55,8 @@ location: City/Region
 Optional freeform notes below the frontmatter.
 ```
 
-- The tool treats `email`, `last contact` (YYYY-MM-DD), and `location` as optional when reading; missing values display as blank in the list.
-- When adding contacts, all three keys are written even if values are blank.
+- The tool treats `email`, `phone`, `last contact` (YYYY-MM-DD), and `location` as optional when reading; missing values display as blank in the list.
+- When adding contacts, these keys are written even if values are blank.
 
 ## Usage
 
@@ -76,8 +77,8 @@ obrol list
 Example output:
 
 ```
-Name              Last Contact  Email                Location
-Ada Lovelace      2025-09-28    ada@example.com      London
+Name              Last Contact  Email                Phone      Location
+Ada Lovelace      2025-09-28    ada@example.com                  London
 ```
 
 ### Add
@@ -85,14 +86,14 @@ Ada Lovelace      2025-09-28    ada@example.com      London
 Create a new contact file named `Name.md` in `basedir`. The YAML frontmatter always includes `email`, `last contact`, and `location` keys (blank when not provided).
 
 ```
-obrol add [--email EMAIL] [--location LOCATION] [--last-contact YYYY-MM-DD] Firstname Lastname
+obrol add [--email EMAIL] [--phone PHONE] [--location LOCATION] [--last-contact YYYY-MM-DD] Firstname Lastname
 ```
 
 Examples:
 
 ```
 obrol add "Grace Hopper"
-obrol add --email grace@example.com --location "Arlington, VA" --last-contact 2025-09-01 "Grace Hopper"
+obrol add --email grace@example.com --phone 555-1234 --location "Arlington, VA" --last-contact 2025-09-01 "Grace Hopper"
 ```
 
 If the file already exists, the command errors without overwriting.
@@ -102,7 +103,7 @@ If the file already exists, the command errors without overwriting.
 Update frontmatter fields of an existing contact. Matching uses case-insensitive substring against the contact name (from the filename). If multiple matches are found, the command errors and lists them.
 
 ```
-obrol update [--email EMAIL] [--location LOCATION] [--last-contact YYYY-MM-DD] NameQuery
+obrol update [--email EMAIL] [--phone PHONE] [--location LOCATION] [--last-contact YYYY-MM-DD] NameQuery
 ```
 
 Examples:

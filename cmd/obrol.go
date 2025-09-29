@@ -10,9 +10,9 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"git.sr.ht/~dce/obrol/internal"
 	"github.com/pelletier/go-toml/v2"
 	yaml "gopkg.in/yaml.v3"
-	"obrol/internal"
 )
 
 type Config struct {
@@ -132,10 +132,12 @@ func usage() {
 	fmt.Fprintf(os.Stderr, "  list                     List contacts from basedir\n")
 	fmt.Fprintf(os.Stderr, "  add [flags] Name         Add a new contact file\n")
 	fmt.Fprintf(os.Stderr, "    --email string         Email address\n")
+	fmt.Fprintf(os.Stderr, "    --phone string         Phone number\n")
 	fmt.Fprintf(os.Stderr, "    --location string      Location\n")
 	fmt.Fprintf(os.Stderr, "    --last-contact string  Last contact date (YYYY-MM-DD)\n")
 	fmt.Fprintf(os.Stderr, "  update [flags] Name      Update a contact by name (case-insensitive substring)\n")
 	fmt.Fprintf(os.Stderr, "    --email string         New email\n")
+	fmt.Fprintf(os.Stderr, "    --phone string         New phone\n")
 	fmt.Fprintf(os.Stderr, "    --location string      New location\n")
 	fmt.Fprintf(os.Stderr, "    --last-contact string  New last contact (YYYY-MM-DD)\n")
 }
@@ -178,13 +180,13 @@ func cmdList(base string) error {
 	sort.Slice(contacts, func(i, j int) bool { return contacts[i].Name < contacts[j].Name })
 
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "Name\tLast Contact\tEmail\tLocation")
+	fmt.Fprintln(tw, "Name\tLast Contact\tEmail\tPhone\tLocation")
 	for _, c := range contacts {
 		last := ""
 		if !c.LastContact.IsZero() {
 			last = c.LastContact.Format("2006-01-02")
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", c.Name, last, c.Email, c.Location)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", c.Name, last, c.Email, c.Phone, c.Location)
 	}
 	return tw.Flush()
 }
@@ -202,6 +204,7 @@ func cmdAdd(base string, args []string) error {
 	fs := flag.NewFlagSet("add", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	email := fs.String("email", "", "Email")
+	phone := fs.String("phone", "", "Phone number")
 	location := fs.String("location", "", "Location")
 	last := fs.String("last-contact", "", "Last contact (YYYY-MM-DD)")
 	if err := fs.Parse(args); err != nil {
@@ -235,6 +238,9 @@ func cmdAdd(base string, args []string) error {
 	b.WriteString("---\n")
 	b.WriteString("email: ")
 	b.WriteString(strings.TrimSpace(*email))
+	b.WriteString("\n")
+	b.WriteString("phone: ")
+	b.WriteString(strings.TrimSpace(*phone))
 	b.WriteString("\n")
 	b.WriteString("last contact: ")
 	b.WriteString(strings.TrimSpace(*last))
@@ -284,6 +290,7 @@ func cmdUpdate(base string, args []string) error {
 	fs := flag.NewFlagSet("update", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	email := fs.String("email", "", "New email")
+	phone := fs.String("phone", "", "New phone")
 	location := fs.String("location", "", "New location")
 	last := fs.String("last-contact", "", "New last contact (YYYY-MM-DD)")
 	if err := fs.Parse(args); err != nil {
@@ -332,6 +339,9 @@ func cmdUpdate(base string, args []string) error {
 	if strings.TrimSpace(*email) != "" {
 		updated = append(updated, "email")
 	}
+	if strings.TrimSpace(*phone) != "" {
+		updated = append(updated, "phone")
+	}
 	if strings.TrimSpace(*location) != "" {
 		updated = append(updated, "location")
 	}
@@ -339,7 +349,7 @@ func cmdUpdate(base string, args []string) error {
 		updated = append(updated, "last contact")
 	}
 
-	if err := updateContactFile(target.FilePath, strings.TrimSpace(*email), strings.TrimSpace(*location), strings.TrimSpace(*last)); err != nil {
+	if err := updateContactFile(target.FilePath, strings.TrimSpace(*email), strings.TrimSpace(*phone), strings.TrimSpace(*location), strings.TrimSpace(*last)); err != nil {
 		return err
 	}
 	if len(updated) > 0 {
@@ -351,7 +361,7 @@ func cmdUpdate(base string, args []string) error {
 }
 
 // updateContactFile updates frontmatter keys and preserves body.
-func updateContactFile(path string, newEmail, newLocation, newLast string) error {
+func updateContactFile(path string, newEmail, newPhone, newLocation, newLast string) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -362,6 +372,7 @@ func updateContactFile(path string, newEmail, newLocation, newLast string) error
 	}
 	var current struct {
 		Email       string `yaml:"email"`
+		Phone       string `yaml:"phone"`
 		LastContact string `yaml:"last contact"`
 		Location    string `yaml:"location"`
 	}
@@ -370,6 +381,9 @@ func updateContactFile(path string, newEmail, newLocation, newLast string) error
 	}
 	if newEmail != "" {
 		current.Email = newEmail
+	}
+	if newPhone != "" {
+		current.Phone = newPhone
 	}
 	if newLocation != "" {
 		current.Location = newLocation
@@ -382,6 +396,9 @@ func updateContactFile(path string, newEmail, newLocation, newLast string) error
 	b.WriteString("---\n")
 	b.WriteString("email: ")
 	b.WriteString(current.Email)
+	b.WriteString("\n")
+	b.WriteString("phone: ")
+	b.WriteString(current.Phone)
 	b.WriteString("\n")
 	b.WriteString("last contact: ")
 	b.WriteString(current.LastContact)

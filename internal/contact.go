@@ -19,6 +19,7 @@ import (
 // Example frontmatter:
 // ---
 // email: user@example.com
+// phone: 555-1234
 // last contact: 2025-09-30
 // location: NC
 // ---
@@ -27,11 +28,13 @@ type Contact struct {
 	Email       string
 	LastContact time.Time
 	Location    string
+	Phone       string
 	FilePath    string
 }
 
 type contactFrontmatter struct {
 	Email       string `yaml:"email"`
+	Phone       string `yaml:"phone"`
 	LastContact string `yaml:"last contact"`
 	Location    string `yaml:"location"`
 }
@@ -75,6 +78,7 @@ func LoadContactFromFile(path string) (*Contact, error) {
 		Email:       strings.TrimSpace(fm.Email),
 		LastContact: lc,
 		Location:    strings.TrimSpace(fm.Location),
+		Phone:       strings.TrimSpace(fm.Phone),
 		FilePath:    path,
 	}
 	return c, nil
