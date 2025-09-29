@@ -1,6 +1,6 @@
-module obrol
+module git.sr.ht/~dce/obrol
 
-go 1.24
+go 1.24.5
 
 require github.com/pelletier/go-toml/v2 v2.2.4
 
