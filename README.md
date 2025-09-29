@@ -115,6 +115,15 @@ obrol update --location "UK" Ada
 
 After a successful update, a confirmation message is printed indicating which fields were changed.
 
+## Shell Completions (Fish)
+
+Fish completion script is included at `completions/obrol.fish`.
+
+- Install: `make install-fish` (copies to `~/.config/fish/completions/obrol.fish`).
+- Activate: start a new Fish session, or run `source ~/.config/fish/completions/obrol.fish`.
+- Name suggestions: the completer queries `obrol list` and extracts the Name column.
+  - If your config is not at the default path, add `-c /path/to/config.toml` to the current command line so completions can find it.
+
 ## Acknowledgments
 
 This project was developed with the assistance of [ChatGPT][1] for code generation.

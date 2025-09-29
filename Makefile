@@ -1,7 +1,10 @@
 SRC := $(shell find . -type f -name '*.go' -print) go.mod
 
+.PHONY: fmt clean install-fish
+
 BINDIR := bin
 BINARY := $(BINDIR)/obrol
+FISH_COMPLETIONS_DIR ?= $(HOME)/.config/fish/completions
 
 bin/obrol: $(SRC)
 	@mkdir -p $(BINDIR)
@@ -9,3 +12,10 @@ bin/obrol: $(SRC)
 
 fmt:
 	go fmt ./...
+
+clean:
+	rm -rf $(BINDIR)
+
+install-fish:
+	mkdir -p $(FISH_COMPLETIONS_DIR)
+	cp completions/obrol.fish $(FISH_COMPLETIONS_DIR)/
