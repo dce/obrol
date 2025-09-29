@@ -12,6 +12,7 @@ import (
 
     "github.com/pelletier/go-toml/v2"
     "obrol/internal"
+    yaml "gopkg.in/yaml.v3"
 )
 
 type Config struct {
@@ -113,6 +114,11 @@ func main() {
             fmt.Fprintln(os.Stderr, err)
             os.Exit(1)
         }
+    case "update":
+        if err := cmdUpdate(base, args[1:]); err != nil {
+            fmt.Fprintln(os.Stderr, err)
+            os.Exit(1)
+        }
     default:
         fmt.Fprintf(os.Stderr, "unknown subcommand: %s\n", args[0])
         usage()
@@ -128,6 +134,10 @@ func usage() {
     fmt.Fprintf(os.Stderr, "    --email string         Email address\n")
     fmt.Fprintf(os.Stderr, "    --location string      Location\n")
     fmt.Fprintf(os.Stderr, "    --last-contact string  Last contact date (YYYY-MM-DD)\n")
+    fmt.Fprintf(os.Stderr, "  update [flags] Name      Update a contact by name (case-insensitive substring)\n")
+    fmt.Fprintf(os.Stderr, "    --email string         New email\n")
+    fmt.Fprintf(os.Stderr, "    --location string      New location\n")
+    fmt.Fprintf(os.Stderr, "    --last-contact string  New last contact (YYYY-MM-DD)\n")
 }
 
 func isMarkdown(name string) bool {
@@ -239,4 +249,167 @@ func cmdAdd(base string, args []string) error {
     }
     fmt.Fprintf(os.Stdout, "Created %s\n", outPath)
     return nil
+}
+
+// scanContacts loads all contacts found under base.
+func scanContacts(base string) ([]*internal.Contact, error) {
+    var paths []string
+    err := filepath.WalkDir(base, func(path string, d os.DirEntry, err error) error {
+        if err != nil {
+            return nil
+        }
+        if d.IsDir() {
+            return nil
+        }
+        if isMarkdown(d.Name()) {
+            paths = append(paths, path)
+        }
+        return nil
+    })
+    if err != nil {
+        return nil, err
+    }
+    var contacts []*internal.Contact
+    for _, p := range paths {
+        c, err := internal.LoadContactFromFile(p)
+        if err != nil {
+            continue
+        }
+        contacts = append(contacts, c)
+    }
+    return contacts, nil
+}
+
+func cmdUpdate(base string, args []string) error {
+    fs := flag.NewFlagSet("update", flag.ContinueOnError)
+    fs.SetOutput(os.Stderr)
+    email := fs.String("email", "", "New email")
+    location := fs.String("location", "", "New location")
+    last := fs.String("last-contact", "", "New last contact (YYYY-MM-DD)")
+    if err := fs.Parse(args); err != nil {
+        return err
+    }
+    rest := fs.Args()
+    if len(rest) == 0 {
+        return fmt.Errorf("update requires a name query: obrol update [flags] Name")
+    }
+    query := sanitizeName(rest)
+    if query == "" {
+        return fmt.Errorf("empty name after sanitization")
+    }
+
+    if strings.TrimSpace(*last) != "" {
+        if _, err := time.Parse("2006-01-02", strings.TrimSpace(*last)); err != nil {
+            return fmt.Errorf("invalid --last-contact, want YYYY-MM-DD: %v", err)
+        }
+    }
+
+    contacts, err := scanContacts(base)
+    if err != nil {
+        return fmt.Errorf("failed scanning contacts: %w", err)
+    }
+    q := strings.ToLower(query)
+    var matches []*internal.Contact
+    for _, c := range contacts {
+        if strings.Contains(strings.ToLower(c.Name), q) {
+            matches = append(matches, c)
+        }
+    }
+    if len(matches) == 0 {
+        return fmt.Errorf("no matching contact for query: %q", query)
+    }
+    if len(matches) > 1 {
+        var names []string
+        for _, m := range matches {
+            names = append(names, m.Name)
+        }
+        return fmt.Errorf("multiple matches (%d): %s", len(matches), strings.Join(names, ", "))
+    }
+    target := matches[0]
+
+    // Track which fields are being updated for a helpful message
+    var updated []string
+    if strings.TrimSpace(*email) != "" {
+        updated = append(updated, "email")
+    }
+    if strings.TrimSpace(*location) != "" {
+        updated = append(updated, "location")
+    }
+    if strings.TrimSpace(*last) != "" {
+        updated = append(updated, "last contact")
+    }
+
+    if err := updateContactFile(target.FilePath, strings.TrimSpace(*email), strings.TrimSpace(*location), strings.TrimSpace(*last)); err != nil {
+        return err
+    }
+    if len(updated) > 0 {
+        fmt.Fprintf(os.Stdout, "Updated %s (%s)\n", target.Name, strings.Join(updated, ", "))
+    } else {
+        fmt.Fprintf(os.Stdout, "Updated %s\n", target.Name)
+    }
+    return nil
+}
+
+// updateContactFile updates frontmatter keys and preserves body.
+func updateContactFile(path string, newEmail, newLocation, newLast string) error {
+    data, err := os.ReadFile(path)
+    if err != nil {
+        return err
+    }
+    fm, body, err := splitFrontmatter(string(data))
+    if err != nil {
+        return err
+    }
+    var current struct {
+        Email       string `yaml:"email"`
+        LastContact string `yaml:"last contact"`
+        Location    string `yaml:"location"`
+    }
+    if err := yaml.Unmarshal([]byte(fm), &current); err != nil {
+        return fmt.Errorf("failed to parse YAML frontmatter: %w", err)
+    }
+    if newEmail != "" {
+        current.Email = newEmail
+    }
+    if newLocation != "" {
+        current.Location = newLocation
+    }
+    if newLast != "" {
+        current.LastContact = newLast
+    }
+
+    var b strings.Builder
+    b.WriteString("---\n")
+    b.WriteString("email: ")
+    b.WriteString(current.Email)
+    b.WriteString("\n")
+    b.WriteString("last contact: ")
+    b.WriteString(current.LastContact)
+    b.WriteString("\n")
+    b.WriteString("location: ")
+    b.WriteString(current.Location)
+    b.WriteString("\n")
+    b.WriteString("---\n\n")
+    b.WriteString(body)
+
+    return os.WriteFile(path, []byte(b.String()), 0o644)
+}
+
+// splitFrontmatter extracts frontmatter content and the remaining body.
+func splitFrontmatter(s string) (frontmatter string, body string, err error) {
+    lines := strings.Split(s, "\n")
+    if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+        return "", "", fmt.Errorf("file does not start with YAML frontmatter '---'")
+    }
+    var fmLines []string
+    i := 1
+    for ; i < len(lines); i++ {
+        if strings.TrimSpace(lines[i]) == "---" {
+            i++ // skip closing ---
+            break
+        }
+        fmLines = append(fmLines, lines[i])
+    }
+    body = strings.Join(lines[i:], "\n")
+    return strings.Join(fmLines, "\n"), body, nil
 }
