@@ -60,17 +60,12 @@ func LoadContactFromFile(path string) (*Contact, error) {
         return nil, fmt.Errorf("failed to parse frontmatter: %w", err)
     }
 
-    // Required fields and parsing
-    if strings.TrimSpace(fm.Email) == "" {
-        return nil, errors.New("frontmatter missing required 'email'")
-    }
-    if strings.TrimSpace(fm.LastContact) == "" {
-        return nil, errors.New("frontmatter missing required 'last contact'")
-    }
-
-    lc, err := time.Parse("2006-01-02", strings.TrimSpace(fm.LastContact))
-    if err != nil {
-        return nil, fmt.Errorf("invalid 'last contact' date, want YYYY-MM-DD: %w", err)
+    // Optional fields and parsing
+    var lc time.Time
+    if strings.TrimSpace(fm.LastContact) != "" {
+        if t, err := time.Parse("2006-01-02", strings.TrimSpace(fm.LastContact)); err == nil {
+            lc = t
+        }
     }
 
     name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
@@ -114,4 +109,3 @@ func readFrontmatter(r io.Reader) ([]byte, error) {
     }
     return []byte(strings.Join(lines, "\n")), nil
 }
-
