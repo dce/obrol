@@ -1,0 +1,11 @@
+image: alpine/latest
+packages:
+  - go
+  - make
+  - git
+tasks:
+  - build: |
+      set -euxo pipefail
+      cd obrol
+      make fmt
+      make
