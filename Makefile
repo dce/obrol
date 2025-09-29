@@ -19,3 +19,6 @@ clean:
 install-fish:
 	mkdir -p $(FISH_COMPLETIONS_DIR)
 	cp completions/obrol.fish $(FISH_COMPLETIONS_DIR)/
+	@echo "Fish completion installed to $(FISH_COMPLETIONS_DIR)/obrol.fish"
+	@echo "To enable in your current fish session, run:"
+	@echo "  source $(FISH_COMPLETIONS_DIR)/obrol.fish"
