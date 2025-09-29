@@ -1,15 +1,11 @@
-.PHONY: build clean
+SRC := $(shell find . -type f -name '*.go' -print) go.mod
 
 BINDIR := bin
 BINARY := $(BINDIR)/obrol
 
-build:
-	mkdir -p $(BINDIR)
+bin/obrol: $(SRC)
+	@mkdir -p $(BINDIR)
 	go build -o $(BINARY) ./cmd/obrol.go
 
-clean:
-	rm -rf $(BINDIR)
-
 fmt:
-	gofmt -w internal
-	gofmt -w cmd
+	go fmt ./...
