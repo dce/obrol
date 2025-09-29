@@ -3,7 +3,9 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -119,6 +121,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	case "note":
+		if err := cmdNote(base, args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	default:
 		fmt.Fprintf(os.Stderr, "unknown subcommand: %s\n", args[0])
 		usage()
@@ -140,6 +147,13 @@ func usage() {
 	fmt.Fprintf(os.Stderr, "    --phone string         New phone\n")
 	fmt.Fprintf(os.Stderr, "    --location string      New location\n")
 	fmt.Fprintf(os.Stderr, "    --last-contact string  New last contact (YYYY-MM-DD)\n")
+	fmt.Fprintf(os.Stderr, "  note [flags] Name        Append or prepend a dated note\n")
+	fmt.Fprintf(os.Stderr, "    -m, --message string   Note line (repeat for multi-line)\n")
+	fmt.Fprintf(os.Stderr, "    -f, --file path        Read note from file\n")
+	fmt.Fprintf(os.Stderr, "        --stdin            Read note from stdin\n")
+	fmt.Fprintf(os.Stderr, "    -e, --edit             Open $EDITOR to compose note\n")
+	fmt.Fprintf(os.Stderr, "        --date YYYY-MM-DD  Override date (default: today)\n")
+	fmt.Fprintf(os.Stderr, "        --prepend          Prepend note instead of append\n")
 }
 
 func isMarkdown(name string) bool {
@@ -257,6 +271,178 @@ func cmdAdd(base string, args []string) error {
 	return nil
 }
 
+type stringSlice []string
+
+func (s *stringSlice) String() string { return strings.Join(*s, ",") }
+func (s *stringSlice) Set(v string) error {
+	*s = append(*s, v)
+	return nil
+}
+
+func isInputFromPipe() bool {
+	fi, err := os.Stdin.Stat()
+	if err != nil {
+		return false
+	}
+	return (fi.Mode() & os.ModeCharDevice) == 0
+}
+
+func cmdNote(base string, args []string) error {
+	fs := flag.NewFlagSet("note", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	var msgs stringSlice
+	fs.Var(&msgs, "m", "Note line (repeatable)")
+	fs.Var(&msgs, "message", "Note line (repeatable)")
+	file := fs.String("f", "", "Read note from file")
+	fs.StringVar(file, "file", "", "Read note from file")
+	readStdin := fs.Bool("stdin", false, "Read note from stdin")
+	edit := fs.Bool("e", false, "Open $EDITOR to compose note")
+	fs.BoolVar(edit, "edit", false, "Open $EDITOR to compose note")
+	dateStr := fs.String("date", "", "Override date YYYY-MM-DD")
+	prepend := fs.Bool("prepend", false, "Prepend note instead of append")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	rest := fs.Args()
+	if len(rest) == 0 {
+		return fmt.Errorf("note requires a name query: obrol note [flags] Name")
+	}
+	query := sanitizeName(rest)
+	if query == "" {
+		return fmt.Errorf("empty name after sanitization")
+	}
+
+	// Determine note content
+	var content string
+	switch {
+	case len(msgs) > 0:
+		content = strings.Join([]string(msgs), "\n")
+	case strings.TrimSpace(*file) != "":
+		b, err := os.ReadFile(strings.TrimSpace(*file))
+		if err != nil {
+			return fmt.Errorf("failed to read --file: %w", err)
+		}
+		content = string(b)
+	case *readStdin || (len(msgs) == 0 && *file == "" && !*edit && isInputFromPipe()):
+		b, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return fmt.Errorf("failed reading stdin: %w", err)
+		}
+		content = string(b)
+	default:
+		// Open editor
+		editor := os.Getenv("EDITOR")
+		if strings.TrimSpace(editor) == "" {
+			editor = "vi"
+		}
+		tmp, err := os.CreateTemp("", "obrol-note-*.md")
+		if err != nil {
+			return fmt.Errorf("failed creating temp file: %w", err)
+		}
+		tmp.Close()
+		cmd := exec.Command(editor, tmp.Name())
+		cmd.Stdin = os.Stdin
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			os.Remove(tmp.Name())
+			return fmt.Errorf("editor failed: %w", err)
+		}
+		b, err := os.ReadFile(tmp.Name())
+		os.Remove(tmp.Name())
+		if err != nil {
+			return fmt.Errorf("failed reading temp file: %w", err)
+		}
+		content = string(b)
+	}
+
+	content = strings.TrimRight(content, "\n\r ")
+	if content == "" {
+		return fmt.Errorf("note content is empty")
+	}
+
+	// Date handling
+	var date string
+	if strings.TrimSpace(*dateStr) != "" {
+		if _, err := time.Parse("2006-01-02", strings.TrimSpace(*dateStr)); err != nil {
+			return fmt.Errorf("invalid --date, want YYYY-MM-DD: %v", err)
+		}
+		date = strings.TrimSpace(*dateStr)
+	} else {
+		date = time.Now().Format("2006-01-02")
+	}
+
+	contacts, err := scanContacts(base)
+	if err != nil {
+		return fmt.Errorf("failed scanning contacts: %w", err)
+	}
+	q := strings.ToLower(query)
+	var matches []*internal.Contact
+	for _, c := range contacts {
+		if strings.Contains(strings.ToLower(c.Name), q) {
+			matches = append(matches, c)
+		}
+	}
+	if len(matches) == 0 {
+		return fmt.Errorf("no matching contact for query: %q", query)
+	}
+	if len(matches) > 1 {
+		var names []string
+		for _, m := range matches {
+			names = append(names, m.Name)
+		}
+		return fmt.Errorf("multiple matches (%d): %s", len(matches), strings.Join(names, ", "))
+	}
+
+	target := matches[0]
+	if err := appendNote(target.FilePath, date, content, *prepend); err != nil {
+		return err
+	}
+	action := "Appended"
+	if *prepend {
+		action = "Prepended"
+	}
+	fmt.Fprintf(os.Stdout, "%s note to %s (%s)\n", action, target.Name, date)
+	return nil
+}
+
+func appendNote(path, date, content string, prepend bool) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	fm, body, err := splitFrontmatter(string(data))
+	if err != nil {
+		return err
+	}
+	// Trim existing body leading/trailing blank space
+	body = trimBodyWhitespace(body)
+	var b strings.Builder
+	note := fmt.Sprintf("## %s\n\n%s\n\n", date, content)
+	// Ensure a blank line before a newly inserted note when appending
+	if prepend {
+		b.WriteString(note)
+		b.WriteString(body)
+	} else {
+		b.WriteString(body)
+		if body != "" {
+			b.WriteString("\n\n")
+		}
+		b.WriteString(note)
+	}
+
+	// Trim surrounding whitespace after modification
+	newBody := trimBodyWhitespace(b.String())
+
+	var out strings.Builder
+	out.WriteString("---\n")
+	out.WriteString(fm)
+	out.WriteString("\n---\n\n")
+	out.WriteString(newBody)
+
+	return os.WriteFile(path, []byte(out.String()), 0o644)
+}
+
 // scanContacts loads all contacts found under base.
 func scanContacts(base string) ([]*internal.Contact, error) {
 	var paths []string
@@ -370,6 +556,7 @@ func updateContactFile(path string, newEmail, newPhone, newLocation, newLast str
 	if err != nil {
 		return err
 	}
+	body = trimBodyWhitespace(body)
 	var current struct {
 		Email       string `yaml:"email"`
 		Phone       string `yaml:"phone"`
@@ -429,4 +616,19 @@ func splitFrontmatter(s string) (frontmatter string, body string, err error) {
 	}
 	body = strings.Join(lines[i:], "\n")
 	return strings.Join(fmLines, "\n"), body, nil
+}
+
+// trimBodyWhitespace removes leading and trailing empty/whitespace-only lines
+// from a Markdown body without altering internal indentation.
+func trimBodyWhitespace(s string) string {
+	lines := strings.Split(s, "\n")
+	start := 0
+	end := len(lines)
+	for start < end && strings.TrimSpace(lines[start]) == "" {
+		start++
+	}
+	for end > start && strings.TrimSpace(lines[end-1]) == "" {
+		end--
+	}
+	return strings.Join(lines[start:end], "\n")
 }

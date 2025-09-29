@@ -115,6 +115,34 @@ obrol update --location "UK" Ada
 
 After a successful update, a confirmation message is printed indicating which fields were changed.
 
+### Note
+
+Append or prepend a dated note section to a contact’s Markdown file. The date heading is inserted as `## YYYY-MM-DD` followed by your note text.
+
+```
+obrol note [--prepend] [--date YYYY-MM-DD] \
+  [-m TEXT ... | --file PATH | --stdin | --edit] NameQuery
+```
+
+Input modes (choose one; if none are given and stdin isn’t piped, `$EDITOR` opens):
+
+- `-m, --message TEXT`: Repeatable; each becomes a new line.
+- `-f, --file PATH`: Read note content from a file.
+- `--stdin`: Read note content from standard input (useful with pipes or here-docs).
+- `-e, --edit`: Open `$EDITOR` to compose the note.
+
+Examples:
+
+```
+obrol note -m "Met at lunch." -m "Follow up next week." Ada
+obrol note --stdin Ada <<'EOF'
+Met at the conference.
+Discussed a pilot next quarter.
+EOF
+obrol note --file notes/today.txt "Scofield"
+obrol note --edit --prepend --date 2025-09-30 "Dana"
+```
+
 ## Shell Completions (Fish)
 
 Fish completion script is included at `completions/obrol.fish`.

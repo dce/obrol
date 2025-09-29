@@ -47,6 +47,7 @@ complete -c obrol -s c -d 'Path to config file' -r -a '(__fish_complete_path)' -
 complete -c obrol -n '__fish_use_subcommand' -a list -d 'List contacts' -f
 complete -c obrol -n '__fish_use_subcommand' -a add -d 'Add a new contact' -f
 complete -c obrol -n '__fish_use_subcommand' -a update -d 'Update an existing contact' -f
+complete -c obrol -n '__fish_use_subcommand' -a note -d 'Add a note to a contact' -f
 
 # add flags
 complete -c obrol -n '__fish_seen_subcommand_from add' -l email -d 'Email address' -r
@@ -62,3 +63,12 @@ complete -c obrol -n '__fish_seen_subcommand_from update' -l last-contact -d 'Ne
 
 # update contact name suggestions (non-strict position)
 complete -c obrol -n '__fish_seen_subcommand_from update' -a '(__obrol_names)' -d 'Contact name' -f
+
+# note flags
+complete -c obrol -n '__fish_seen_subcommand_from note' -s m -l message -d 'Note line (repeatable)' -r
+complete -c obrol -n '__fish_seen_subcommand_from note' -s f -l file -d 'Read note from file' -r
+complete -c obrol -n '__fish_seen_subcommand_from note' -l stdin -d 'Read note from stdin'
+complete -c obrol -n '__fish_seen_subcommand_from note' -s e -l edit -d 'Open $EDITOR to compose'
+complete -c obrol -n '__fish_seen_subcommand_from note' -l date -d 'Override date (YYYY-MM-DD)' -r
+complete -c obrol -n '__fish_seen_subcommand_from note' -l prepend -d 'Prepend note instead of append'
+complete -c obrol -n '__fish_seen_subcommand_from note' -a '(__obrol_names)' -d 'Contact name' -f
