@@ -10,3 +10,6 @@ build:
 clean:
 	rm -rf $(BINDIR)
 
+fmt:
+	gofmt -w internal
+	gofmt -w cmd
