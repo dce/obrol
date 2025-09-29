@@ -8,6 +8,7 @@ import (
     "sort"
     "strings"
     "text/tabwriter"
+    "time"
 
     "github.com/pelletier/go-toml/v2"
     "obrol/internal"
@@ -107,6 +108,11 @@ func main() {
             fmt.Fprintln(os.Stderr, err)
             os.Exit(1)
         }
+    case "add":
+        if err := cmdAdd(base, args[1:]); err != nil {
+            fmt.Fprintln(os.Stderr, err)
+            os.Exit(1)
+        }
     default:
         fmt.Fprintf(os.Stderr, "unknown subcommand: %s\n", args[0])
         usage()
@@ -117,7 +123,11 @@ func main() {
 func usage() {
     fmt.Fprintf(os.Stderr, "Usage: obrol [-c config] <subcommand>\n")
     fmt.Fprintf(os.Stderr, "Subcommands:\n")
-    fmt.Fprintf(os.Stderr, "  list   List contacts from basedir\n")
+    fmt.Fprintf(os.Stderr, "  list                     List contacts from basedir\n")
+    fmt.Fprintf(os.Stderr, "  add [flags] Name         Add a new contact file\n")
+    fmt.Fprintf(os.Stderr, "    --email string         Email address\n")
+    fmt.Fprintf(os.Stderr, "    --location string      Location\n")
+    fmt.Fprintf(os.Stderr, "    --last-contact string  Last contact date (YYYY-MM-DD)\n")
 }
 
 func isMarkdown(name string) bool {
@@ -167,4 +177,66 @@ func cmdList(base string) error {
         fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", c.Name, last, c.Email, c.Location)
     }
     return tw.Flush()
+}
+
+func sanitizeName(parts []string) string {
+    name := strings.Join(parts, " ")
+    name = strings.TrimSpace(name)
+    name = strings.Join(strings.Fields(name), " ")
+    name = strings.ReplaceAll(name, "/", "-")
+    name = strings.ReplaceAll(name, "\\", "-")
+    return name
+}
+
+func cmdAdd(base string, args []string) error {
+    fs := flag.NewFlagSet("add", flag.ContinueOnError)
+    fs.SetOutput(os.Stderr)
+    email := fs.String("email", "", "Email")
+    location := fs.String("location", "", "Location")
+    last := fs.String("last-contact", "", "Last contact (YYYY-MM-DD)")
+    if err := fs.Parse(args); err != nil {
+        return err
+    }
+    rest := fs.Args()
+    if len(rest) == 0 {
+        return fmt.Errorf("add requires a name: obrol add [flags] Firstname Lastname")
+    }
+    name := sanitizeName(rest)
+    if name == "" {
+        return fmt.Errorf("empty name after sanitization")
+    }
+
+    if strings.TrimSpace(*last) != "" {
+        if _, err := time.Parse("2006-01-02", strings.TrimSpace(*last)); err != nil {
+            return fmt.Errorf("invalid --last-contact, want YYYY-MM-DD: %v", err)
+        }
+    }
+
+    filename := name + ".md"
+    outPath := filepath.Join(base, filename)
+    if _, err := os.Stat(outPath); err == nil {
+        return fmt.Errorf("contact already exists: %s", outPath)
+    } else if !os.IsNotExist(err) {
+        return fmt.Errorf("error checking %s: %w", outPath, err)
+    }
+
+    // Build YAML frontmatter explicitly to ensure keys are present even when empty
+    var b strings.Builder
+    b.WriteString("---\n")
+    b.WriteString("email: ")
+    b.WriteString(strings.TrimSpace(*email))
+    b.WriteString("\n")
+    b.WriteString("last contact: ")
+    b.WriteString(strings.TrimSpace(*last))
+    b.WriteString("\n")
+    b.WriteString("location: ")
+    b.WriteString(strings.TrimSpace(*location))
+    b.WriteString("\n")
+    b.WriteString("---\n\n")
+
+    if err := os.WriteFile(outPath, []byte(b.String()), 0o644); err != nil {
+        return fmt.Errorf("failed writing %s: %w", outPath, err)
+    }
+    fmt.Fprintf(os.Stdout, "Created %s\n", outPath)
+    return nil
 }
