@@ -48,6 +48,7 @@ complete -c obrol -n '__fish_use_subcommand' -a list -d 'List contacts' -f
 complete -c obrol -n '__fish_use_subcommand' -a add -d 'Add a new contact' -f
 complete -c obrol -n '__fish_use_subcommand' -a update -d 'Update an existing contact' -f
 complete -c obrol -n '__fish_use_subcommand' -a note -d 'Add a note to a contact' -f
+complete -c obrol -n '__fish_use_subcommand' -a touch -d 'Set last contact to today' -f
 
 # add flags
 complete -c obrol -n '__fish_seen_subcommand_from add' -l email -d 'Email address' -r
@@ -72,3 +73,6 @@ complete -c obrol -n '__fish_seen_subcommand_from note' -s e -l edit -d 'Open $E
 complete -c obrol -n '__fish_seen_subcommand_from note' -l date -d 'Override date (YYYY-MM-DD)' -r
 complete -c obrol -n '__fish_seen_subcommand_from note' -l prepend -d 'Prepend note instead of append'
 complete -c obrol -n '__fish_seen_subcommand_from note' -a '(__obrol_names)' -d 'Contact name' -f
+
+# touch contact name suggestions
+complete -c obrol -n '__fish_seen_subcommand_from touch' -a '(__obrol_names)' -d 'Contact name' -f

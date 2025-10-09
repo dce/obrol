@@ -8,6 +8,7 @@ Obsidian Rolodex ("obrol") is a small CLI written in Go to manage a contact data
 - Lists contacts in a tabular view (Name, Last Contact, Email, Location).
 - Adds new contacts with frontmatter keys present even when values are omitted.
 - Updates existing contacts by case-insensitive, partial name match.
+ - Quickly marks a contact as contacted today via `touch`.
 
 ## Requirements
 
@@ -141,6 +142,21 @@ Discussed a pilot next quarter.
 EOF
 obrol note --file notes/today.txt "Scofield"
 obrol note --edit --prepend --date 2025-09-30 "Dana"
+```
+
+### Touch
+
+Update a contact’s "last contact" date to today (YYYY-MM-DD). Matching uses the same case-insensitive substring behavior as `update` and `note`.
+
+```
+obrol touch NameQuery
+```
+
+Examples:
+
+```
+obrol touch Ada
+obrol touch "Grace Hopper"
 ```
 
 ## Shell Completions (Fish)

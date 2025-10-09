@@ -126,6 +126,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	case "touch":
+		if err := cmdTouch(base, args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	default:
 		fmt.Fprintf(os.Stderr, "unknown subcommand: %s\n", args[0])
 		usage()
@@ -154,6 +159,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, "    -e, --edit             Open $EDITOR to compose note\n")
 	fmt.Fprintf(os.Stderr, "        --date YYYY-MM-DD  Override date (default: today)\n")
 	fmt.Fprintf(os.Stderr, "        --prepend          Prepend note instead of append\n")
+	fmt.Fprintf(os.Stderr, "  touch Name               Set last contact to today\n")
 }
 
 func isMarkdown(name string) bool {
@@ -543,6 +549,47 @@ func cmdUpdate(base string, args []string) error {
 	} else {
 		fmt.Fprintf(os.Stdout, "Updated %s\n", target.Name)
 	}
+	return nil
+}
+
+// cmdTouch updates a contact's last contact date to today.
+func cmdTouch(base string, args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("touch requires a name query: obrol touch Name")
+	}
+	query := sanitizeName(args)
+	if query == "" {
+		return fmt.Errorf("empty name after sanitization")
+	}
+
+	contacts, err := scanContacts(base)
+	if err != nil {
+		return fmt.Errorf("failed scanning contacts: %w", err)
+	}
+	q := strings.ToLower(query)
+	var matches []*internal.Contact
+	for _, c := range contacts {
+		if strings.Contains(strings.ToLower(c.Name), q) {
+			matches = append(matches, c)
+		}
+	}
+	if len(matches) == 0 {
+		return fmt.Errorf("no matching contact for query: %q", query)
+	}
+	if len(matches) > 1 {
+		var names []string
+		for _, m := range matches {
+			names = append(names, m.Name)
+		}
+		return fmt.Errorf("multiple matches (%d): %s", len(matches), strings.Join(names, ", "))
+	}
+
+	target := matches[0]
+	today := time.Now().Format("2006-01-02")
+	if err := updateContactFile(target.FilePath, "", "", "", today); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stdout, "Touched %s (last contact: %s)\n", target.Name, today)
 	return nil
 }
 
