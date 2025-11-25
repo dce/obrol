@@ -72,6 +72,7 @@ complete -c obrol -n '__fish_seen_subcommand_from note' -l stdin -d 'Read note f
 complete -c obrol -n '__fish_seen_subcommand_from note' -s e -l edit -d 'Open $EDITOR to compose'
 complete -c obrol -n '__fish_seen_subcommand_from note' -l date -d 'Override date (YYYY-MM-DD)' -r
 complete -c obrol -n '__fish_seen_subcommand_from note' -l prepend -d 'Prepend note instead of append'
+complete -c obrol -n '__fish_seen_subcommand_from note' -l touch -d 'Also update last contact to today'
 complete -c obrol -n '__fish_seen_subcommand_from note' -a '(__obrol_names)' -d 'Contact name' -f
 
 # touch contact name suggestions

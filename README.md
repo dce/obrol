@@ -121,7 +121,7 @@ After a successful update, a confirmation message is printed indicating which fi
 Append or prepend a dated note section to a contact’s Markdown file. The date heading is inserted as `## YYYY-MM-DD` followed by your note text.
 
 ```
-obrol note [--prepend] [--date YYYY-MM-DD] \
+obrol note [--prepend] [--touch] [--date YYYY-MM-DD] \
   [-m TEXT ... | --file PATH | --stdin | --edit] NameQuery
 ```
 
@@ -131,6 +131,7 @@ Input modes (choose one; if none are given and stdin isn’t piped, `$EDITOR` op
 - `-f, --file PATH`: Read note content from a file.
 - `--stdin`: Read note content from standard input (useful with pipes or here-docs).
 - `-e, --edit`: Open `$EDITOR` to compose the note.
+- `--touch`: After inserting the note, also set "last contact" to today (same as running `obrol touch`).
 
 Examples:
 
@@ -142,6 +143,7 @@ Discussed a pilot next quarter.
 EOF
 obrol note --file notes/today.txt "Scofield"
 obrol note --edit --prepend --date 2025-09-30 "Dana"
+obrol note --touch -m "Quick check-in call." "Grace Hopper"
 ```
 
 ### Touch

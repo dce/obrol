@@ -159,6 +159,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, "    -e, --edit             Open $EDITOR to compose note\n")
 	fmt.Fprintf(os.Stderr, "        --date YYYY-MM-DD  Override date (default: today)\n")
 	fmt.Fprintf(os.Stderr, "        --prepend          Prepend note instead of append\n")
+	fmt.Fprintf(os.Stderr, "        --touch            Also update last contact to today\n")
 	fmt.Fprintf(os.Stderr, "  touch Name               Set last contact to today\n")
 }
 
@@ -306,6 +307,7 @@ func cmdNote(base string, args []string) error {
 	fs.BoolVar(edit, "edit", false, "Open $EDITOR to compose note")
 	dateStr := fs.String("date", "", "Override date YYYY-MM-DD")
 	prepend := fs.Bool("prepend", false, "Prepend note instead of append")
+	touchLast := fs.Bool("touch", false, "Update last contact to today")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -409,6 +411,13 @@ func cmdNote(base string, args []string) error {
 		action = "Prepended"
 	}
 	fmt.Fprintf(os.Stdout, "%s note to %s (%s)\n", action, target.Name, date)
+	if *touchLast {
+		today := time.Now().Format("2006-01-02")
+		if err := updateContactFile(target.FilePath, "", "", "", today); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stdout, "Touched %s (last contact: %s)\n", target.Name, today)
+	}
 	return nil
 }
 
