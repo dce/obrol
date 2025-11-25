@@ -19,6 +19,21 @@ Obsidian Rolodex ("obrol") is a small CLI written in Go to manage a contact data
 - With Make: `make build` (binary at `bin/obrol`)
 - With Go: `go build -o bin/obrol ./cmd/obrol.go`
 
+## Install (Homebrew)
+
+```
+brew tap dce/taps
+brew install obrol
+```
+
+- Upgrade: `brew upgrade obrol`
+
+## Releases
+
+- Tags drive releases: create a tag like `v1.2.3` and push.
+- GitHub Actions runs GoReleaser on tags to build macOS (arm64) tarballs, publish checksums, and push a Formula update to `vigetlabs/homebrew-taps/Formula/obrol.rb`.
+- Version info is baked into the binary via ldflags and defaults to `dev` for non-release builds.
+
 ## Configuration
 
 Obrol expects a TOML config file specifying the directory that contains your contact Markdown files.

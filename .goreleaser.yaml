@@ -1,0 +1,50 @@
+version: 2
+
+project_name: obrol
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: obrol
+    main: ./cmd/obrol.go
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin]
+    goarch: [arm64]
+    ldflags:
+      - -s -w -X git.sr.ht/~dce/obrol/internal.Version={{.Version}}
+
+archives:
+  - id: archive
+    ids: [obrol]
+    formats: [tar.gz]
+    name_template: '{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}_v{{ .Version }}'
+    files:
+      - README.md
+      - LICENSE*
+
+checksum:
+  name_template: 'checksums_v{{ .Version }}.txt'
+
+brews:
+  - name: obrol
+    repository:
+      owner: dce
+      name: homebrew-taps
+    directory: Formula
+    description: Obsidian Rolodex CLI to manage contacts stored as Markdown.
+    homepage: https://github.com/dce/obrol
+    license: MIT
+    test: |
+      system "#{bin}/obrol", "--help"
+    install: |
+      bin.install "obrol"
+    commit_author:
+      name: obrol-bot
+      email: noreply@davideisinger.com
+
+release:
+  draft: false
+  prerelease: false
